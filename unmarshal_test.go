@@ -1332,6 +1332,26 @@ map key="skipped" key="value"
 	}
 }
 
+func TestBug10(t *testing.T) {
+	// A child node sharing its name with a property on the parent node causes
+	// the map value for that key to already hold a concrete (non-addressable)
+	// value by the time the child node is unmarshaled into an interface{}. The
+	// interface branch of the unmarshaler must not attempt reflect.Value.Set on
+	// that unaddressable value, otherwise Unmarshal panics on this input.
+	inputs := [][]byte{
+		[]byte(`A b="" {b 0x0`),
+		[]byte(`A b="" {b 1.5`),
+		[]byte(`A b="" {b true`),
+		[]byte(`A b="" {b 0x0 0x1`),
+	}
+	for _, b := range inputs {
+		var got map[string]interface{}
+		// The important guarantee is that Unmarshal does not panic on this input;
+		// a returned error is acceptable.
+		_ = Unmarshal(b, &got)
+	}
+}
+
 /*
 These tests cannot be run as part of a larger batch as the AddCustomUnmarshaler calls will panic given that other tests
 have already created Indexers. Uncomment and run individually to test custom unmarshaling.

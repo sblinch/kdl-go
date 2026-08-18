@@ -1278,17 +1278,24 @@ func unmarshalNodeToValue(c *unmarshalContext, node *document.Node, destValue *r
 			if len(node.Arguments) > 0 || node.Properties.Len() > 0 || len(node.Children) > 0 {
 				if len(node.Arguments) == 1 && node.Properties.Len() == 0 && len(node.Children) == 0 {
 					sourceVal := reflect.ValueOf(node.Arguments[0].ResolvedValue())
-					if sourceVal.IsValid() {
+					if !sourceVal.IsValid() {
+						sourceVal = reflect.Zero(v.Type())
+					}
+					if v.CanSet() {
 						v.Set(sourceVal)
 					} else {
-						v.Set(reflect.Zero(v.Type()))
+						*dest = sourceVal
 					}
 				} else if len(node.Arguments) > 1 && node.Properties.Len() == 0 && len(node.Children) == 0 {
 					destSlice := reflect.ValueOf(make([]interface{}, 0, len(node.Arguments)))
 					if err := unmarshalNodeToSlice(c, node, &destSlice, format); err != nil {
 						return err
 					}
-					v.Set(destSlice)
+					if v.CanSet() {
+						v.Set(destSlice)
+					} else {
+						*dest = destSlice
+					}
 				} else {
 					m := make(map[string]interface{}, len(node.Arguments)+node.Properties.Len()+len(node.Children))
 					mv := reflect.ValueOf(m)
